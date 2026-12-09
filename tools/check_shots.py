@@ -20,9 +20,10 @@ for s in shots:
     n = int(round((b - a) * FPS))
     frames = [1, (n + 1) // 2, n]
     out = "work/check/%02d" % s
-    subprocess.run(["blender", "-b", "-P", "tools/shot_render.py", "--", str(s), "--frames",
-                    ",".join(map(str, frames)), "--samples", "6", "--scale", "0.3", "--out", out],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    r = subprocess.run(["blender", "-b", "-P", "tools/shot_render.py", "--", str(s), "--frames",
+                        ",".join(map(str, frames)), "--samples", "6", "--scale", "0.3", "--out", out],
+                       capture_output=True, text=True, check=True)
+    print([ln for ln in r.stdout.splitlines() if ln.startswith("ZOOM")])
     rows.append((s, [Image.open("%s/f_%04d.png" % (out, f)).convert("RGB") for f in frames]))
     print("shot", s, "ok", flush=True)
 

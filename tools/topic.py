@@ -78,8 +78,11 @@ SEGMENTS = [
 #   cam_rot (tilt,pan) deg, aim (x,y) image point at frame centre, lens mm (actual).
 # Shot-level: lens = reference projection lens; far (m) sets the DOF scale;
 # strength = depth relief; focus = [(fraction, (x,y))] for rack focus.
-_S1 = dict(rig_loc=(0, -0.07, 0), aim=(0.42, 0.57), lens=26)   # low, courtyard bench
-_E1 = dict(rig_loc=(0, 0.03, 0), aim=(0.45, 0.46), lens=26)    # risen, lit building
+# foreground/background depth threshold overrides (default: Otsu)
+FG_THR = {"1000025872": 0.12}   # family: include the heads in the foreground
+
+_S1 = dict(rig_loc=(0, -0.07, 0), aim=(0.46, 0.56), lens=26)   # low, courtyard bench
+_E1 = dict(rig_loc=(0, 0.03, 0), aim=(0.47, 0.46), lens=26)    # risen, lit building
 
 SHOTS = {
     1: dict(img=1, lens=24, fstop=2.8, far=14.0, strength=0.55, subject=(0.45, 0.42),
@@ -99,7 +102,7 @@ SHOTS = {
             keys=[(0.0, dict(aim=(0.50, 0.52), lens=26)),
                   (1.0, dict(rig_loc=(0, -0.02, -0.22), aim=(0.53, 0.62), lens=26))]),  # drone fwd + tilt down
     6: dict(img=5, lens=24, fstop=2.8, far=20.0, strength=0.6, subject=(0.30, 0.56),
-            keys=[(0.0, dict(rig_loc=(0, -0.02, 0), aim=(0.62, 0.66), lens=30)),
+            keys=[(0.0, dict(rig_loc=(0, -0.02, 0), aim=(0.60, 0.62), lens=30)),
                   (1.0, dict(rig_loc=(0, -0.02, 0), aim=(0.55, 0.45), lens=30))]),      # tilt UP
     7: dict(img=6, lens=28, fstop=2.8, far=12.0, strength=0.4, subject=(0.55, 0.50),
             keys=[(0.0, dict(rig_loc=(0, 0, -0.10), aim=(0.56, 0.48), lens=40)),
@@ -115,8 +118,8 @@ SHOTS = {
         handheld=0.0,
     ),                                                                                   # orbit
     9: dict(img=13, lens=24, fstop=2.4, far=10.0, strength=0.6, subject=(0.30, 0.33),
-            keys=[(0.0, dict(rig_loc=(0, -0.05, 0), aim=(0.30, 0.62), lens=30)),
-                  (0.5, dict(rig_loc=(0, -0.05, 0), aim=(0.32, 0.38), lens=30)),
+            keys=[(0.0, dict(rig_loc=(0, -0.05, 0), aim=(0.40, 0.60), lens=30)),
+                  (0.5, dict(rig_loc=(0, -0.05, 0), aim=(0.41, 0.40), lens=30)),
                   (1.0, dict(rig_loc=(0, -0.05, 0), aim=(0.55, 0.45), lens=30))]),      # tilt UP, pan along wire
     10: dict(img=9, lens=28, fstop=2.0, far=6.0, strength=0.6, subject=(0.68, 0.61),
              shake=[(34, 56, 7)],
@@ -130,5 +133,5 @@ SHOTS = {
              keys=[(0.0, dict(rig_loc=(-0.06, 0, 0), aim=(0.40, 0.60), lens=50)),
                    (1.0, dict(rig_loc=(0.06, 0, 0), aim=(0.47, 0.60), lens=50))]),      # OTS truck RIGHT
     13: dict(img=1, lens=24, fstop=2.8, far=14.0, strength=0.55, subject=(0.45, 0.42),
-             keys=[(0.0, _E1), (1.0, _S1)]),          # crane DOWN: last frame == shot 1 frame 1
+             zoom_from=1, keys=[(0.0, _E1), (1.0, _S1)]),          # crane DOWN: last frame == shot 1 frame 1
 }

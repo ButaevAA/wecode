@@ -243,7 +243,50 @@ def build(o):
                 fc.extrapolation = "CONSTANT"
                 fc.update()
 
-    lens_mid = keys[0][1].get("lens", lens0) * zoom
+    # ---------- border guard: zoom in just enough that no frame leaves the image ----------
+    probe = bpy.data.objects["bg" if layered else "relief"]
+    lens_fc = [fc for fc in camd.animation_data.action.fcurves if fc.data_path == "lens"][0]
+    base = [kp.co[1] / zoom for kp in lens_fc.keyframe_points]
+
+    def set_zoom(z):
+        for kp, b in zip(lens_fc.keyframe_points, base):
+            kp.co[1] = b * z
+        lens_fc.update()
+
+    def overshoot():
+        worst = 0.0
+        dg = bpy.context.evaluated_depsgraph_get()
+        for fr in list(range(1, nframes + 1, 3)) + [nframes]:
+            sc.frame_set(fr)
+            mw = cam.matrix_world
+            hh = 18.0 / camd.lens
+            hw = hh * 1080 / 1920
+            for u, v in ((-1, -1), (1, -1), (-1, 1), (1, 1), (0, -1), (0, 1), (-1, 0), (1, 0)):
+                dw = (mw.to_3x3() @ Vector((u * hw, v * hh, -1))).normalized()
+                hit, loc, _n, _i = probe.ray_cast(mw.translation, dw, depsgraph=dg)
+                if not hit or loc.z > -1e-6:
+                    return 9.0
+                nx, ny = (loc.x / -loc.z) / tan_h, (loc.y / -loc.z) / tan_v
+                worst = max(worst, abs(nx) - 1, abs(ny) - 1)
+        return worst
+
+    zdir = os.path.join("work", "zoom")
+    os.makedirs(zdir, exist_ok=True)
+    zsrc = sh.get("zoom_from")
+    zfile = os.path.join(zdir, "%02d.txt" % (zsrc or o["shot"]))
+    if zsrc and os.path.exists(zfile):
+        zoom = float(open(zfile).read())
+        set_zoom(zoom)
+    else:
+        TOL = 0.02          # at most 1% of the frame may dip into the (mirrored, blurred) overscan
+        while overshoot() > TOL and zoom < 1.8:
+            zoom *= 1.02
+            set_zoom(zoom)
+        open(zfile, "w").write("%.5f" % zoom)
+    sc.frame_set(1)
+    print("ZOOM %.3f overshoot %.3f" % (zoom, overshoot()), flush=True)
+
+    lens_mid = base[0] * zoom
     rad_per_px = 2 * math.atan(18.0 / lens_mid) / 1920
     # handheld: 1-2 px of rotational noise
     hh = sh.get("handheld", 0.0)

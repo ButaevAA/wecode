@@ -69,6 +69,10 @@ def pad_outputs(out, fg_thr=None):
     # ---- layer split ----
     rawb = cv2.bilateralFilter(raw, d=7, sigmaColor=0.05, sigmaSpace=5)
     if fg_thr is None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from topic import FG_THR
+        fg_thr = FG_THR.get(os.path.basename(out.rstrip("/")))
+    if fg_thr is None:
         fg_thr, _ = cv2.threshold((rawb * 255).astype(np.uint8), 0, 255,
                                   cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         fg_thr /= 255.0
@@ -98,9 +102,9 @@ def pad_outputs(out, fg_thr=None):
     bgd = cv2.GaussianBlur(cv2.bilateralFilter(bgd, 9, 0.08, 7), (0, 0), 4)
     bgd = np.minimum(bgd, fg_thr)          # background never pokes in front of the cut
     # foreground depth: sharp-ish inside the mask, extended outward beyond it
-    fgd = cv2.bilateralFilter(raw, 9, 0.08, 7)
+    fgd = np.maximum(cv2.bilateralFilter(raw, 9, 0.08, 7), fg_thr)  # never behind the cut
     ext = cv2.dilate(fgd * m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 41)))
-    fgd = np.where(m > 0, fgd, ext)
+    fgd = np.maximum(np.where(m > 0, fgd, ext), fg_thr)  # transparent part floats in front too
     fgd = cv2.GaussianBlur(fgd, (0, 0), 1.5)
     fg = np.dstack([col, alpha * 255])
     cv2.imwrite(os.path.join(out, "fg_pad.png"), u8(_pad(fg, px, py)))
