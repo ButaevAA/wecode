@@ -90,8 +90,8 @@ SHOTS = {
     2: dict(img=1, lens=28, fstop=2.2, far=9.0, strength=0.55, subject=(0.46, 0.47),
             keys=[(0.0, dict(rig_loc=(0, -0.05, 0), aim=(0.47, 0.47), lens=46)),
                   (1.0, dict(rig_loc=(0, -0.05, -0.14), aim=(0.47, 0.46), lens=46))]),  # dolly IN, low
-    3: dict(img=3, lens=35, fstop=2.0, far=3.0, strength=0.55, subject=(0.40, 0.58),
-            focus=[(0.0, (0.27, 0.52)), (0.30, (0.27, 0.52)), (0.75, (0.47, 0.62))],   # rack focus
+    3: dict(img=3, lens=35, fstop=2.0, far=2.4, strength=0.55, subject=(0.40, 0.58),
+            focus=[(0.0, (0.27, 0.52)), (0.30, (0.27, 0.52)), (0.75, (0.60, 0.62))],   # rack: phone -> shoulders
             handheld=1.5,
             keys=[(0.0, dict(aim=(0.38, 0.56), lens=50)),
                   (1.0, dict(rig_loc=(0, 0, -0.04), aim=(0.40, 0.57), lens=50))]),
