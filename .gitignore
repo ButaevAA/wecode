@@ -1,0 +1,6 @@
+# Source images and renders stay local (not uploaded)
+images/
+out/
+work/
+*.blend1
+__pycache__/
