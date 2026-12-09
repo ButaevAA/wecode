@@ -88,8 +88,8 @@ SHOTS = {
     1: dict(img=1, lens=24, fstop=2.8, far=14.0, strength=0.55, subject=(0.45, 0.42),
             keys=[(0.0, _S1), (1.0, _E1)]),                       # establishing crane UP
     2: dict(img=1, lens=28, fstop=2.2, far=9.0, strength=0.55, subject=(0.46, 0.47),
-            keys=[(0.0, dict(rig_loc=(0, -0.05, 0), aim=(0.46, 0.50), lens=38)),
-                  (1.0, dict(rig_loc=(0, -0.05, -0.14), aim=(0.46, 0.49), lens=38))]),  # dolly IN, low
+            keys=[(0.0, dict(rig_loc=(0, -0.05, 0), aim=(0.47, 0.47), lens=46)),
+                  (1.0, dict(rig_loc=(0, -0.05, -0.14), aim=(0.47, 0.46), lens=46))]),  # dolly IN, low
     3: dict(img=3, lens=35, fstop=2.0, far=3.0, strength=0.55, subject=(0.40, 0.58),
             focus=[(0.0, (0.27, 0.52)), (0.30, (0.27, 0.52)), (0.75, (0.47, 0.62))],   # rack focus
             handheld=1.5,
