@@ -391,8 +391,8 @@ def make_audio(path):
     tc = np.arange(L) / SR
     for k in range(1, 60):
         f = 2200 if k >= 50 else 1500
-        burst = rng.standard_normal(L) * np.exp(-tc / 0.006) * 0.35
-        tone = np.sin(2 * np.pi * f * tc) * np.exp(-tc / 0.018) * 0.22
+        burst = rng.standard_normal(L) * np.exp(-tc / 0.006) * 0.18
+        tone = np.sin(2 * np.pi * f * tc) * np.exp(-tc / 0.018) * 0.16
         add(burst + tone, k + 0.17)
     # low hit on each number card (appears 1.0 s into its segment)
     L = int(0.9 * SR)

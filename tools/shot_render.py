@@ -22,12 +22,11 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
-from topic import FPS, IMAGES, SEGMENTS, SHOTS  # noqa: E402
+from topic import FPS, IMAGES, SEGMENTS, SHOTS, WHIPS  # noqa: E402
 
 PAD = 0.15
 K_INV = 3.0          # inverse-depth curvature: disparity -> distance
 GRID = (400, 700)
-HANDLE = 8           # extra frames rendered after the cut (for transitions)
 
 
 def args():
@@ -136,7 +135,8 @@ def build(o):
     stem = os.path.splitext(IMAGES[sh["img"]])[0]
     wd = os.path.join("work", stem)
     seg = SEGMENTS[o["shot"] - 1]
-    nframes = int(round((seg[1] - seg[0]) * FPS)) + HANDLE
+    handle = WHIPS[o["shot"]] // 2 + 1 if o["shot"] in WHIPS else 0
+    nframes = int(round((seg[1] - seg[0]) * FPS)) + handle
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -170,22 +170,30 @@ def build(o):
         make_relief("relief", wd, "color_pad.png", "depth_pad16.png", far, hx, hy, sh["strength"], False)
     vmax = 0
 
-    # ---------- subject point in 3D ----------
-    sx, sy = sh["subject"]
-    # focus/pivot depth from the unsmoothed model output (bottom-up rows)
+    # ---------- points in 3D (depth from the unsmoothed model output) ----------
     _, dep = load_np(os.path.abspath(os.path.join(wd, "depth_raw16.png")), "Non-Color")
     H0, W0 = dep.shape[:2]
-    ci, cj = int(sx * W0), int((1 - sy) * H0)
-    win = dep[max(cj - 6, 0):cj + 7, max(ci - 6, 0):ci + 7, 0]
-    ds = float(np.median(win))
-    t = 1 - sh["strength"] * fnorm(ds)
-    ndc = Vector(((2 * sx - 1) * tan_h, (1 - 2 * sy) * tan_v, -1.0))
-    P = ndc * (far * t)
+
+    def point3d(x, y):
+        ci, cj = int(x * W0), int((1 - y) * H0)
+        win = dep[max(cj - 6, 0):cj + 7, max(ci - 6, 0):ci + 7, 0]
+        dd = float(np.median(win))
+        tt = 1 - sh["strength"] * fnorm(dd)
+        return Vector(((2 * x - 1) * tan_h, (1 - 2 * y) * tan_v, -1.0)) * (far * tt), dd
+
+    P, ds = point3d(*sh["subject"])
     dist = P.length
+    segf = nframes - handle
+
+    def frame_of(frac):
+        return 1 + frac * (segf - 1)
 
     focus = bpy.data.objects.new("focus", None)
     sc.collection.objects.link(focus)
-    focus.location = P
+    fkeys = sh.get("focus") or [(0.0, sh["subject"])]
+    for frac, xy in fkeys:
+        focus.location = point3d(*xy)[0]
+        focus.keyframe_insert("location", frame=frame_of(frac))
 
     # ---------- camera rig ----------
     rig = bpy.data.objects.new("rig", None)
@@ -195,7 +203,7 @@ def build(o):
     camd.sensor_fit = "VERTICAL"
     camd.sensor_height = 36.0
     camd.sensor_width = 36.0
-    camd.clip_start = 0.05
+    camd.clip_start = 0.02
     camd.clip_end = far * 3
     camd.dof.use_dof = True
     camd.dof.focus_object = focus
@@ -209,20 +217,24 @@ def build(o):
     sc.camera = cam
 
     zoom = sh.get("zoom", 1.0)
-    for frame, key in ((1, "start"), (nframes - HANDLE, "end")):
-        k = sh[key]
-        dx, dy, dz = k["rig_loc"]
+    keys = sh.get("keys") or [(0.0, sh["start"]), (1.0, sh["end"])]
+    for frac, k in keys:
+        frame = frame_of(frac)
+        dx, dy, dz = k.get("rig_loc", (0, 0, 0))
         rig.location = P + Vector((dx, dy, dz)) * dist
-        p, y, r = (math.radians(a) for a in k["rig_rot"])
+        p, y, r = (math.radians(a) for a in k.get("rig_rot", (0, 0, 0)))
         rig.rotation_euler = (p, y, r)
-        tl, pn = (math.radians(a) for a in k["cam_rot"])
+        tl, pn = (math.radians(a) for a in k.get("cam_rot", (0, 0)))
+        ax, ay = k.get("aim", (0.5, 0.5))       # aim the frame centre at an image point
+        tl += math.atan((1 - 2 * ay) * tan_v)
+        pn -= math.atan((2 * ax - 1) * tan_h)
         cam.rotation_euler = (tl, pn, 0)
-        camd.lens = k["lens"] * zoom
+        camd.lens = k.get("lens", lens0) * zoom
         rig.keyframe_insert("location", frame=frame)
         rig.keyframe_insert("rotation_euler", frame=frame)
         cam.keyframe_insert("rotation_euler", frame=frame)
         camd.keyframe_insert("lens", frame=frame)
-    for idb in (rig, cam, camd):
+    for idb in (rig, cam, camd, focus):
         if idb.animation_data and idb.animation_data.action:
             for fc in idb.animation_data.action.fcurves:
                 for kp in fc.keyframe_points:
@@ -231,19 +243,19 @@ def build(o):
                 fc.extrapolation = "CONSTANT"
                 fc.update()
 
+    lens_mid = keys[0][1].get("lens", lens0) * zoom
+    rad_per_px = 2 * math.atan(18.0 / lens_mid) / 1920
     # handheld: 1-2 px of rotational noise
     hh = sh.get("handheld", 0.0)
     if hh:
-        rad_per_px = 2 * math.atan(tan_v / zoom) / 1920
         for fc in cam.animation_data.action.fcurves:
             if fc.data_path == "rotation_euler" and fc.array_index in (0, 1):
                 m = fc.modifiers.new("NOISE")
                 m.scale = 22 + 9 * fc.array_index
                 m.strength = 2 * hh * rad_per_px
                 m.phase = 13.0 * (fc.array_index + 1)
-    for extra in sh.get("shake", []):   # (start, end, px) bursts e.g. on a flash
+    for extra in sh.get("shake", []):   # (start frame, end frame, px) burst, e.g. on a flash
         f0, f1, px = extra
-        rad_per_px = 2 * math.atan(tan_v / zoom) / 1920
         for fc in cam.animation_data.action.fcurves:
             if fc.data_path == "rotation_euler" and fc.array_index in (0, 1):
                 m = fc.modifiers.new("NOISE")
@@ -313,9 +325,10 @@ def build(o):
     L(tn.outputs["Value"], gm.inputs[2])
     L(gm.outputs["Image"], comp.inputs["Image"])
     if o.get("ref"):   # debug: exact reference pose, no DOF/blur -> must equal the source
-        for idb in (rig, cam, camd):
+        for idb in (rig, cam, camd, focus):
             idb.animation_data_clear()
         rig.location, rig.rotation_euler = P, (0, 0, 0)
+        focus.location = P
         cam.rotation_euler = (0, 0, 0)
         camd.lens = lens0
         camd.dof.use_dof = False
@@ -334,6 +347,8 @@ def main():
     if o.get("blend"):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o["blend"]))
     for fr in frames:
+        if o.get("resume") and os.path.exists(os.path.join(out, "f_%04d.png" % fr)):
+            continue
         t0 = time.time()
         sc.frame_set(fr)
         sc.render.filepath = os.path.abspath(os.path.join(out, "f_%04d.png" % fr))
