@@ -143,7 +143,7 @@ def layout_caption(lines):
     """-> list of (word, highlight, x, y_line), last_line_bottom_y.
     Lines wider than the safe width are wrapped at a word boundary."""
     f = font(F_XB, CAP_SIZE)
-    maxw = W - CAP_X - SAFE_RIGHT
+    maxw = W - CAP_X - SAFE_RIGHT + 6   # 6 px tolerance into the 56 px reserve
     words_out, y = [], CAP_Y
     hl = False
     wrapped = []
@@ -312,6 +312,21 @@ def background(n):
     return bg_frame(si, local)
 
 
+# ------------------------------------------------------------------ legibility scrim
+def make_scrim(top, bottom, peak=0.42):
+    """soft dark band behind the caption/card block (feathered, no hard box)."""
+    y = np.arange(H, dtype=np.float32)
+    fin, fout = 140.0, 200.0
+    a = np.clip((y - (top - fin)) / fin, 0, 1) * np.clip(((bottom + fout) - y) / fout, 0, 1)
+    a = a * a * (3 - 2 * a) * peak
+    x = np.arange(W, dtype=np.float32)
+    hx = 1 - 0.35 * np.clip((x - 0.55 * W) / (0.45 * W), 0, 1)   # a little lighter to the right
+    alpha = (a[:, None] * hx[None, :] * 255).astype(np.uint8)
+    im = np.zeros((H, W, 4), np.uint8)
+    im[..., 3] = alpha
+    return Image.fromarray(im, "RGBA")
+
+
 # ------------------------------------------------------------------ frame
 class Overlays:
     def __init__(self):
@@ -323,6 +338,9 @@ class Overlays:
             self.caps[i] = c
             if "card" in sc:
                 self.cards[i] = Card(*sc["card"], top=c.bottom + 30)
+        self.scrims = {i: make_scrim(CAP_Y - 20, (self.cards[i].bottom if i in self.cards
+                                                   else self.caps[i].bottom))
+                       for i in range(len(SEGMENTS))}
         ai = Image.new("RGBA", (260, 40), (0, 0, 0, 0))
         ImageDraw.Draw(ai).text((0, 0), "AI bilan yaratilgan", font=font(F_M, 24),
                                 fill=(205, 205, 200, 230))
@@ -348,6 +366,7 @@ class Overlays:
         si = seg_at(t)
         lt = t - SEGMENTS[si][0]
         canvas = background(n).convert("RGBA")
+        canvas.alpha_composite(self.scrims[si])
         self.caps[si].draw(canvas, lt)
         if si in self.cards:
             self.cards[si].draw(canvas, lt)
